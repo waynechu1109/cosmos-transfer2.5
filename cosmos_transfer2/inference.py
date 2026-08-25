@@ -86,6 +86,17 @@ class Control2WorldInference:
             parallel_state.initialize_model_parallel(context_parallel_size=args.context_parallel_size)
             process_group = parallel_state.get_context_parallel_group()
             self.device_rank = distributed.get_rank(process_group)
+            if args.cfg_parallel:
+                world_size = torch.distributed.get_world_size()
+                if args.context_parallel_size * 2 != world_size:
+                    raise ValueError(
+                        f"cfg_parallel requires context_parallel_size ({args.context_parallel_size}) to be exactly "
+                        f"half of WORLD_SIZE ({world_size}), e.g. --context-parallel-size {world_size // 2}."
+                    )
+                # Both CP groups produce identical outputs; use the global rank so only one process writes files.
+                self.device_rank = torch.distributed.get_rank()
+        elif args.cfg_parallel:
+            raise ValueError("cfg_parallel requires multi-GPU execution with context_parallel_size > 1.")
 
         if args.enable_guardrails and self.device_rank == 0:
             self.text_guardrail_runner = guardrail_presets.create_text_guardrail_runner(
@@ -130,6 +141,8 @@ class Control2WorldInference:
             process_group=process_group,
             use_cp_wan=args.enable_parallel_tokenizer,
             wan_cp_grid=args.parallel_tokenizer_grid,
+            cfg_parallel=args.cfg_parallel,
+            use_cuda_graphs=args.use_cuda_graphs,
             benchmark_timer=self.benchmark_timer if args.benchmark else None,
             config_file=args.config_file,
         )

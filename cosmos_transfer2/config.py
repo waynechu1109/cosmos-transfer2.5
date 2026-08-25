@@ -251,6 +251,12 @@ class CommonSetupArguments(pydantic.BaseModel):
     The second number represents the splitting factor in width dimension.
     The latent dimensions of the image or video need to be divisible by these values.
     """
+    cfg_parallel: bool = False
+    """Run the two classifier-free-guidance passes (conditioned/unconditioned) concurrently on two halves of the GPUs
+    instead of sequentially on all of them. Requires context_parallel_size to be exactly half of WORLD_SIZE
+    (e.g. --context-parallel-size 4 with torchrun --nproc_per_node=8)."""
+    use_cuda_graphs: bool = False
+    """Capture the denoising network forward pass in CUDA Graphs to reduce kernel-launch overhead. Experimental."""
 
     @cached_property
     def enable_guardrails(self) -> bool:
